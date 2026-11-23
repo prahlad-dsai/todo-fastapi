@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FastAPI To-Do List</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background-color: #f4f6f8; max-width: 500px; margin: 50px auto; padding: 20px; }
+        .container { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        h1 { color: #1e2761; text-align: center; margin-top: 0; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; }
+        button { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        .add-btn { background-color: #1e2761; color: white; }
+        ul { list-style: none; padding: 0; margin: 0; }
+        li { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #eee; }
+        .completed { text-decoration: line-through; color: #888; }
+        .actions { display: flex; gap: 6px; }
+        .done-btn { background-color: #28a745; color: white; padding: 6px 10px; font-size: 0.85rem; }
+        .del-btn { background-color: #dc3545; color: white; padding: 6px 10px; font-size: 0.85rem; }
+        .empty-msg { text-align: center; color: #777; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>To-Do List for Bhavani</h1>
+    
+    <form class="input-group" id="taskForm">
+        <input type="text" id="taskInput" placeholder="Enter a new task..." required>
+        <button type="submit" class="add-btn">Add</button>
+    </form>
+
+    <ul id="taskList"></ul>
+</div>
+
+<script>
+    const taskForm = document.getElementById("taskForm");
+    const taskInput = document.getElementById("taskInput");
+    const taskList = document.getElementById("taskList");
+
+    async function loadTasks() {
+        const response = await fetch("/tasks");
+        const data = await response.json();
+        taskList.innerHTML = "";
+
+        if (data.tasks.length === 0) {
+            taskList.innerHTML = '<li class="empty-msg">No tasks yet. Add one above!</li>';
+            return;
+        }
+
+        data.tasks.forEach(item => {
+            const li = document.createElement("li");
+            
+            const span = document.createElement("span");
+            span.className = item.completed ? "completed" : "";
+            span.textContent = `${item.number}. ${item.task}`;
+
+            const actions = document.createElement("div");
+            actions.className = "actions";
+
+            if (!item.completed) {
+                const completeBtn = document.createElement("button");
+                completeBtn.className = "done-btn";
+                completeBtn.textContent = "Done";
+                completeBtn.onclick = () => completeTask(item.number);
+                actions.appendChild(completeBtn);
+            }
+
+            const deleteBtn = document.createElement("button");
+            deleteBtn.className = "del-btn";
+            deleteBtn.textContent = "Delete";
+            deleteBtn.onclick = () => deleteTask(item.number);
+            actions.appendChild(deleteBtn);
+
+            li.appendChild(span);
+            li.appendChild(actions);
+            taskList.appendChild(li);
+        });
+    }
+
+    taskForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await fetch("/tasks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ task: taskInput.value })
+        });
+        taskInput.value = "";
+        loadTasks();
+    });
+
+    async function completeTask(taskNumber) {
+        await fetch(`/tasks/${taskNumber}/complete`, { method: "PUT" });
+        loadTasks();
+    }
+
+    async function deleteTask(taskNumber) {
+        await fetch(`/tasks/${taskNumber}`, { method: "DELETE" });
+        loadTasks();
+    }
+
+    loadTasks();
+</script>
+
+</body>
+</html>
