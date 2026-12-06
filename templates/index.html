@@ -3,102 +3,391 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FastAPI To-Do List</title>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>Prahlad's To-Do List</title>
+
     <style>
-        body { font-family: system-ui, sans-serif; background-color: #f4f6f8; max-width: 500px; margin: 50px auto; padding: 20px; }
-        .container { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-        h1 { color: #1e2761; text-align: center; margin-top: 0; }
-        .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
-        input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; }
-        button { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
-        .add-btn { background-color: #1e2761; color: white; }
-        ul { list-style: none; padding: 0; margin: 0; }
-        li { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #eee; }
-        .completed { text-decoration: line-through; color: #888; }
-        .actions { display: flex; gap: 6px; }
-        .done-btn { background-color: #28a745; color: white; padding: 6px 10px; font-size: 0.85rem; }
-        .del-btn { background-color: #dc3545; color: white; padding: 6px 10px; font-size: 0.85rem; }
-        .empty-msg { text-align: center; color: #777; font-style: italic; }
+        body {
+            font-family: system-ui, sans-serif;
+            background-color: #f4f6f8;
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        h1 {
+            color: #1e2761;
+            text-align: center;
+            margin-top: 0;
+        }
+
+        .account-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .account-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .account-actions button {
+            padding: 7px 10px;
+            font-size: 0.8rem;
+        }
+
+        .logout-btn {
+            background: #1e2761;
+            color: white;
+        }
+
+        .account-delete-btn {
+            background: #dc3545;
+            color: white;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            min-width: 0;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+
+        button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .add-btn {
+            background-color: #1e2761;
+            color: white;
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .completed {
+            text-decoration: line-through;
+            color: #888;
+        }
+
+        .actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .done-btn {
+            background-color: #28a745;
+            color: white;
+            padding: 6px 10px;
+            font-size: 0.85rem;
+        }
+
+        .del-btn {
+            background-color: #dc3545;
+            color: white;
+            padding: 6px 10px;
+            font-size: 0.85rem;
+        }
+
+        .empty-msg {
+            text-align: center;
+            color: #777;
+            font-style: italic;
+        }
+
+        #message {
+            text-align: center;
+            color: #dc3545;
+            margin-top: 12px;
+        }
     </style>
 </head>
+
 <body>
 
 <div class="container">
-    <h1>To-Do List for Bhavani</h1>
-    
+
+    <h1>To-Do List</h1>
+
+    <div class="account-bar">
+        <span>Welcome, <strong>{{ user.username }}</strong>!</span>
+
+        <div class="account-actions">
+            <button class="logout-btn" id="logoutBtn" type="button">
+                Logout
+            </button>
+
+            <button class="account-delete-btn" id="deleteAccountBtn" type="button">
+                Delete Account
+            </button>
+        </div>
+    </div>
+
     <form class="input-group" id="taskForm">
-        <input type="text" id="taskInput" placeholder="Enter a new task..." required>
+        <input
+            type="text"
+            id="taskInput"
+            maxlength="500"
+            placeholder="Enter a new task..."
+            required
+        >
         <button type="submit" class="add-btn">Add</button>
     </form>
 
     <ul id="taskList"></ul>
+
+    <p id="message" role="alert"></p>
+
 </div>
 
 <script>
     const taskForm = document.getElementById("taskForm");
     const taskInput = document.getElementById("taskInput");
     const taskList = document.getElementById("taskList");
+    const message = document.getElementById("message");
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 
-    async function loadTasks() {
-        const response = await fetch("/tasks");
-        const data = await response.json();
-        taskList.innerHTML = "";
-
-        if (data.tasks.length === 0) {
-            taskList.innerHTML = '<li class="empty-msg">No tasks yet. Add one above!</li>';
-            return;
+    async function handleSessionError(response) {
+        if (response.status === 401) {
+            window.location.href = "/";
+            return true;
         }
 
-        data.tasks.forEach(item => {
-            const li = document.createElement("li");
-            
-            const span = document.createElement("span");
-            span.className = item.completed ? "completed" : "";
-            span.textContent = `${item.number}. ${item.task}`;
-
-            const actions = document.createElement("div");
-            actions.className = "actions";
-
-            if (!item.completed) {
-                const completeBtn = document.createElement("button");
-                completeBtn.className = "done-btn";
-                completeBtn.textContent = "Done";
-                completeBtn.onclick = () => completeTask(item.number);
-                actions.appendChild(completeBtn);
-            }
-
-            const deleteBtn = document.createElement("button");
-            deleteBtn.className = "del-btn";
-            deleteBtn.textContent = "Delete";
-            deleteBtn.onclick = () => deleteTask(item.number);
-            actions.appendChild(deleteBtn);
-
-            li.appendChild(span);
-            li.appendChild(actions);
-            taskList.appendChild(li);
-        });
+        return false;
     }
 
-    taskForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        await fetch("/tasks", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ task: taskInput.value })
-        });
-        taskInput.value = "";
-        loadTasks();
+    async function loadTasks() {
+        try {
+            const response = await fetch("/tasks");
+
+            if (await handleSessionError(response)) return;
+
+            if (!response.ok) {
+                throw new Error("Could not load tasks.");
+            }
+
+            const data = await response.json();
+            taskList.innerHTML = "";
+
+            if (data.tasks.length === 0) {
+                taskList.innerHTML =
+                    '<li class="empty-msg">No tasks yet. Add one above!</li>';
+                return;
+            }
+
+            data.tasks.forEach(item => {
+                const li = document.createElement("li");
+
+                const span = document.createElement("span");
+                span.className = item.completed ? "completed" : "";
+                span.textContent = `${item.number}. ${item.task}`;
+
+                const actions = document.createElement("div");
+                actions.className = "actions";
+
+                if (!item.completed) {
+                    const completeBtn = document.createElement("button");
+                    completeBtn.className = "done-btn";
+                    completeBtn.textContent = "Done";
+                    completeBtn.onclick = () => completeTask(item.number);
+                    actions.appendChild(completeBtn);
+                }
+
+                const deleteBtn = document.createElement("button");
+                deleteBtn.className = "del-btn";
+                deleteBtn.textContent = "Delete";
+                deleteBtn.onclick = () => deleteTask(item.number);
+                actions.appendChild(deleteBtn);
+
+                li.appendChild(span);
+                li.appendChild(actions);
+                taskList.appendChild(li);
+            });
+
+        } catch (error) {
+            message.textContent = error.message;
+        }
+    }
+
+    taskForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        try {
+            const response = await fetch("/tasks", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": csrfToken
+                },
+                body: JSON.stringify({
+                    task: taskInput.value
+                })
+            });
+
+            if (await handleSessionError(response)) return;
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Could not add task.");
+            }
+
+            taskInput.value = "";
+            message.textContent = "";
+            await loadTasks();
+
+        } catch (error) {
+            message.textContent = error.message;
+        }
     });
 
     async function completeTask(taskNumber) {
-        await fetch(`/tasks/${taskNumber}/complete`, { method: "PUT" });
-        loadTasks();
+        try {
+            const response = await fetch(
+                `/tasks/${taskNumber}/complete`,
+                {
+                    method: "PUT",
+                    headers: {
+                        "X-CSRF-Token": csrfToken
+                    }
+                }
+            );
+
+            if (await handleSessionError(response)) return;
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Could not complete task.");
+            }
+
+            message.textContent = "";
+            await loadTasks();
+
+        } catch (error) {
+            message.textContent = error.message;
+        }
     }
 
     async function deleteTask(taskNumber) {
-        await fetch(`/tasks/${taskNumber}`, { method: "DELETE" });
-        loadTasks();
+        try {
+            const response = await fetch(
+                `/tasks/${taskNumber}`,
+                {
+                    method: "DELETE",
+                    headers: {
+                        "X-CSRF-Token": csrfToken
+                    }
+                }
+            );
+
+            if (await handleSessionError(response)) return;
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Could not delete task.");
+            }
+
+            message.textContent = "";
+            await loadTasks();
+
+        } catch (error) {
+            message.textContent = error.message;
+        }
     }
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+        try {
+            const response = await fetch("/logout", {
+                method: "POST",
+                headers: {
+                    "X-CSRF-Token": csrfToken
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error("Logout failed.");
+            }
+
+            window.location.href = "/";
+
+        } catch (error) {
+            message.textContent = error.message;
+        }
+    });
+
+    document.getElementById("deleteAccountBtn").addEventListener("click", async () => {
+        const confirmed = confirm(
+            "Are you sure you want to permanently delete your account and all your tasks?"
+        );
+
+        if (!confirmed) return;
+
+        const password = prompt(
+            "Enter your password to confirm account deletion:"
+        );
+
+        if (password === null) return;
+
+        try {
+            const response = await fetch("/account", {
+                method: "DELETE",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": csrfToken
+                },
+                body: JSON.stringify({ password })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Account deletion failed.");
+            }
+
+            alert("Your account has been deleted.");
+            window.location.href = "/";
+
+        } catch (error) {
+            message.textContent = error.message;
+        }
+    });
 
     loadTasks();
 </script>

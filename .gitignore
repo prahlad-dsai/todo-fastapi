@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+myenv/
+.legacy_project_files/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# SQLite databases and backups
+*.db
+*.sqlite
+*.sqlite3
+
+# Temporary test scripts
+test_neon.py
+test_sqlalchemy.py
+create_initial_user.py
+app_sqlite_backup.py
+migrate_tasks.py
